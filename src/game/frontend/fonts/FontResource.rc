@@ -1,0 +1,4 @@
+// Windows RCDATA. The font directory is on the resource compiler search path.
+#include "FontResource.h"
+YIM_TEXT_FONT 10 "PingFang.ttf"
+YIM_ZH_CN 10 "zh-CN.json"

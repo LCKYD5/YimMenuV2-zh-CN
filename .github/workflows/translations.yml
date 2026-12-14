@@ -1,0 +1,19 @@
+name: Translation checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test translation checks and merges
+        run: python3 tools/test_translations.py
+      - name: Check Simplified Chinese coverage and formatting
+        run: python3 tools/check_translations.py --strict
+      - name: Show missing entries and source locations
+        if: always()
+        run: |
+          if [ -f build/translations/report.json ]; then
+            cat build/translations/report.json
+          fi
