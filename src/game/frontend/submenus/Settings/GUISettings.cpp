@@ -59,23 +59,70 @@ namespace YimMenu
 				s.TabRounding = v;
 	}
 
+	// Returns false when the existing file can't be opened/parsed or isn't a JSON
+	// object, so callers must not overwrite it. A missing file yields an empty object.
+	static bool ReadSettingsJson(nlohmann::json& json)
+	{
+		std::error_code ec;
+		const bool file_exists = std::filesystem::exists(kSettingsFile, ec);
+		if (ec)
+			return false;
+
+		if (!file_exists)
+		{
+			json = nlohmann::json::object();
+			return true;
+		}
+
+		std::ifstream file(kSettingsFile);
+		if (!file)
+			return false;
+
+		try
+		{
+			file >> json;
+		}
+		catch (const nlohmann::json::exception&)
+		{
+			return false;
+		}
+		return json.is_object();
+	}
+
+	static void WriteSettingsJson(const nlohmann::json& json)
+	{
+		std::error_code ec;
+		std::filesystem::create_directories(std::filesystem::path(kSettingsFile).parent_path(), ec);
+		if (ec)
+			return;
+
+		std::ofstream out(kSettingsFile);
+		if (!out)
+			return;
+		out << json.dump(4);
+	}
+
 	static void LoadSettings()
 	{
-		if (!std::filesystem::exists(kSettingsFile))
-			return;
-		std::ifstream file(kSettingsFile);
 		nlohmann::json json;
-		file >> json;
+		if (!ReadSettingsJson(json))
+			return;
 
 		// Load colors
 		for (int i = 0; i < ImGuiCol_COUNT; ++i)
-			if (auto it = json.find(ImGui::GetStyleColorName(i)); it != json.end() && it->is_array())
-				g_ColorCommands[i]->SetState(ImVec4((*it)[0], (*it)[1], (*it)[2], (*it)[3]));
+		{
+			auto it = json.find(ImGui::GetStyleColorName(i));
+			if (it == json.end() || !it->is_array() || it->size() != 4)
+				continue;
+			if (!(*it)[0].is_number() || !(*it)[1].is_number() || !(*it)[2].is_number() || !(*it)[3].is_number())
+				continue;
+			g_ColorCommands[i]->SetState(ImVec4((*it)[0].get<float>(), (*it)[1].get<float>(), (*it)[2].get<float>(), (*it)[3].get<float>()));
+		}
 
 		// Load rounding values
 		for (const char* key : {"WindowRounding", "FrameRounding", "GrabRounding", "ScrollbarRounding", "ChildRounding", "PopupRounding", "TabRounding"})
-			if (auto it = json.find(key); it != json.end())
-				g_RoundingValues[key] = *it;
+			if (auto it = json.find(key); it != json.end() && it->is_number())
+				g_RoundingValues[key] = it->get<float>();
 
 		// Load all float command values (except colors and rounding, which are handled)
 		for (auto& [key, cmd] : g_FloatCommands)
@@ -85,11 +132,17 @@ namespace YimMenu
 				cmd->SetState(it->get<float>());
 			}
 		}
+
+		// Load font scale
+		if (auto it = json.find("FontGlobalScale"); it != json.end() && it->is_number())
+			ImGui::GetIO().FontGlobalScale = it->get<float>();
 	}
 
 	static void SaveSettings()
 	{
 		nlohmann::json json;
+		if (!ReadSettingsJson(json))
+			return;
 
 		// Save colors
 		for (int i = 0; i < ImGuiCol_COUNT; ++i)
@@ -106,8 +159,19 @@ namespace YimMenu
 		for (auto& [k, cmd] : g_FloatCommands)
 			json[k] = cmd->GetState();
 
-		std::filesystem::create_directories(std::filesystem::path(kSettingsFile).parent_path());
-		std::ofstream(kSettingsFile) << json.dump(4);
+		// Save font scale
+		json["FontGlobalScale"] = ImGui::GetIO().FontGlobalScale;
+
+		WriteSettingsJson(json);
+	}
+
+	static void SaveFontScale(float scale)
+	{
+		nlohmann::json json;
+		if (!ReadSettingsJson(json))
+			return;
+		json["FontGlobalScale"] = scale;
+		WriteSettingsJson(json);
 	}
 
 	void ApplyThemeToImGui()
@@ -291,7 +355,10 @@ namespace YimMenu
 		ImGui::Text(I18n::Text("Current Scale: %.2f"), io.FontGlobalScale);
 		ImGui::SliderFloat(I18n::Label("Font Scale").c_str(), &scale, 0.5f, 2.0f, "%.2f");
 		if (ImGui::Button(I18n::Label("Apply Font Scale").c_str()))
+		{
 			io.FontGlobalScale = scale;
+			SaveFontScale(scale);
+		}
 	}
 
 	std::shared_ptr<Category> DrawGUISettingsMenu()
