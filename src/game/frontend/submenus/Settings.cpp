@@ -7,6 +7,7 @@
 #include "game/backend/Self.hpp"
 #include "game/frontend/items/Items.hpp"
 #include "game/frontend/items/DrawHotkey.hpp"
+#include "game/frontend/MenuKey.hpp"
 #include "game/frontend/submenus/Settings/LuaScripts.hpp"
 #include "game/frontend/submenus/Settings/GUISettings.hpp"
 
@@ -125,6 +126,9 @@ namespace YimMenu::Submenus
 		game->AddItem(objectEsp);
 
 		gui->AddItem(std::make_shared<ImGuiItem>(Menu::DrawPreferences));
+		gui->AddItem(std::make_shared<ImGuiItem>([] {
+			g_MenuKey.Draw();
+		}));
 		gui->AddItem(uiStyle);
 		gui->AddItem(overlay);
 		gui->AddItem(chat);
