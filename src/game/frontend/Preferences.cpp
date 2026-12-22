@@ -168,10 +168,7 @@ namespace YimMenu::Menu
 	{
 		bool enabled = g_KeyboardNavigation.IsEnabled();
 		if (ImGui::Checkbox(I18n::Label("Enable keyboard navigation").c_str(), &enabled))
-		{
 			g_KeyboardNavigation.SetEnabled(enabled);
-			ApplyKeyboardNavigationPreference();
-		}
 		ImGui::TextWrapped("%s", I18n::Text("Allow keyboard navigation of menu controls. Text input is unaffected."));
 	}
 

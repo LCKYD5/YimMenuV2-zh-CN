@@ -12,6 +12,7 @@
 #include "game/pointers/Pointers.hpp" // game import in core!
 #include "game/gta/Natives.hpp"       // game import in core!
 #include "game/frontend/GUI.hpp"
+#include "game/frontend/MenuKey.hpp"
 
 namespace YimMenu
 {
@@ -96,7 +97,7 @@ namespace YimMenu
 	{
 		while (g_Running)
 		{
-			if (GetForegroundWindow() == D3D12Hook::GetWindow() && !HUD::IS_PAUSE_MENU_ACTIVE() && !HUD::IS_SOCIAL_CLUB_ACTIVE() && !m_BeingModified && (Renderer::IsInitialized() && !GUI::IsUsingKeyboard()))
+			if (GetForegroundWindow() == D3D12Hook::GetWindow() && !HUD::IS_PAUSE_MENU_ACTIVE() && !HUD::IS_SOCIAL_CLUB_ACTIVE() && !m_BeingModified && !g_MenuKey.IsBeingModified() && (Renderer::IsInitialized() && !GUI::IsUsingKeyboard()))
 			{
 				for (auto& [hash, link] : m_CommandHotkeys)
 				{

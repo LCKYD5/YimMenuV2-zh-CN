@@ -5,7 +5,7 @@ namespace YimMenu
 	class IStateSerializer
 	{
 		std::string m_SerComponentName;
-		bool m_IsDirty;
+		std::atomic<bool> m_IsDirty;
 
 	public:
 		IStateSerializer(const std::string& name);
@@ -14,24 +14,33 @@ namespace YimMenu
 
 		inline void SaveState(nlohmann::json& state)
 		{
-			SaveStateImpl(state);
-			m_IsDirty = false;
+			// Clear before taking the snapshot so a concurrent edit stays dirty.
+			m_IsDirty.store(false);
+			try
+			{
+				SaveStateImpl(state);
+			}
+			catch (...)
+			{
+				m_IsDirty.store(true);
+				throw;
+			}
 		}
 
 		inline void LoadState(nlohmann::json& state)
 		{
+			m_IsDirty.store(false);
 			LoadStateImpl(state);
-			m_IsDirty = false;
 		}
 
 		inline bool IsStateDirty()
 		{
-			return m_IsDirty;
+			return m_IsDirty.load();
 		}
 
 		inline void MarkStateDirty()
 		{
-			m_IsDirty = true;
+			m_IsDirty.store(true);
 		}
 
 		inline const std::string& GetSerializerComponentName()

@@ -2,6 +2,7 @@
 #include "D3D12Hook.hpp"
 #include "core/frontend/manager/styles/Themes.hpp"
 #include "game/frontend/Menu.hpp"
+#include "game/frontend/MenuKey.hpp"
 #include <backends/imgui_impl_dx12.h>
 #include <backends/imgui_impl_win32.h>
 #include <imgui.h>
@@ -206,6 +207,7 @@ namespace YimMenu
         for (const auto& callback : m_RendererCallbacks | std::views::values)
             callback();
 
+        g_MenuKey.EndFrame();
         ImGui::Render();
 
         ImGui_ImplDX12_RenderDrawData(ImGui::GetDrawData(), m_CommandList.Get());

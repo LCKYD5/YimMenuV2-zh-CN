@@ -1,5 +1,6 @@
 #pragma once
 #include "core/settings/IStateSerializer.hpp"
+#include <mutex>
 
 namespace YimMenu
 {
@@ -15,20 +16,29 @@ namespace YimMenu
 		};
 
 	private:
-		std::atomic<int> m_Key{VK_INSERT};
-		std::atomic<int> m_Modifiers{ModifierNone};
-		std::atomic<bool> m_BeingModified{false};
+		using Clock = std::chrono::steady_clock;
+		// Publish key and modifiers together, including during serialization.
+		std::atomic<unsigned int> m_Binding{VK_INSERT};
+		std::mutex m_InputMutex;
+		bool m_BeingModified = false;
+		bool m_DrawnThisFrame = false;
+		Clock::time_point m_CaptureStarted{};
+		Clock::time_point m_LastDraw{};
+		int m_CaptureKey = 0;
+		int m_CaptureModifiers = ModifierNone;
+		int m_PendingToggleKey = 0;
+
+		void CancelCaptureLocked();
+		void ExpireCaptureLocked(Clock::time_point now);
+		void SetBinding(int key, int modifiers);
 
 	public:
 		MenuKey();
-
-		int GetKey() const;
-		int GetModifiers() const;
-		bool IsBeingModified() const;
-		bool Matches(WPARAM key) const;
+		bool IsBeingModified();
+		bool HandleMessage(UINT msg, WPARAM wparam, LPARAM lparam, bool menuOpen);
 		std::string GetLabel() const;
-
 		void Draw();
+		void EndFrame();
 
 		void SaveStateImpl(nlohmann::json& state) override;
 		void LoadStateImpl(nlohmann::json& state) override;

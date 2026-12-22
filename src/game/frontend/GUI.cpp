@@ -90,10 +90,7 @@ namespace YimMenu
 
 	void GUI::WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam)
 	{
-		if (msg == WM_KEYUP && !g_MenuKey.IsBeingModified()
-		    && (g_MenuKey.Matches(wparam)
-		        || (g_MenuKey.GetKey() == VK_INSERT && g_MenuKey.GetModifiers() == MenuKey::ModifierNone && wparam == VK_OEM_5
-		            && (GetKeyState(VK_CONTROL) & 0x8000) != 0)))
+		if (g_MenuKey.HandleMessage(msg, wparam, lparam, m_IsOpen))
 		{
 			// Persist and restore the cursor position between menu instances
 			static POINT CursorCoords{};
