@@ -4,6 +4,7 @@
 #include "core/localization/Language.hpp"
 #include "core/commands/Commands.hpp"
 #include "core/commands/Command.hpp"
+#include "core/settings/IStateSerializer.hpp"
 #include "core/util/Strings.hpp"
 #include <algorithm>
 #include <cwctype>
@@ -26,6 +27,35 @@ namespace YimMenu::Menu
 			std::string error;
 		};
 		FontSelection fonts;
+
+		class KeyboardNavigationPreference final : public IStateSerializer
+		{
+			std::atomic<bool> m_Enabled{false};
+
+		public:
+			KeyboardNavigationPreference() : IStateSerializer("keyboard_navigation") {}
+
+			bool IsEnabled() const { return m_Enabled.load(); }
+
+			void SetEnabled(bool enabled)
+			{
+				if (m_Enabled.exchange(enabled) != enabled)
+					MarkStateDirty();
+			}
+
+			void SaveStateImpl(nlohmann::json& state) override
+			{
+				state["enabled"] = IsEnabled();
+			}
+
+			void LoadStateImpl(nlohmann::json& state) override
+			{
+				auto it = state.find("enabled");
+				m_Enabled.store(it != state.end() && it->is_boolean() && it->get<bool>());
+			}
+		};
+
+		KeyboardNavigationPreference g_KeyboardNavigation;
 
 		void RefreshFonts()
 		{
@@ -123,6 +153,26 @@ namespace YimMenu::Menu
 		config << name;
 		config.close();
 		fonts.error = config ? "" : "Cannot save preference";
+	}
+
+	void ApplyKeyboardNavigationPreference()
+	{
+		auto& flags = ImGui::GetIO().ConfigFlags;
+		if (g_KeyboardNavigation.IsEnabled())
+			flags |= ImGuiConfigFlags_NavEnableKeyboard;
+		else
+			flags &= ~ImGuiConfigFlags_NavEnableKeyboard;
+	}
+
+	void DrawKeyboardNavigationPreference()
+	{
+		bool enabled = g_KeyboardNavigation.IsEnabled();
+		if (ImGui::Checkbox(I18n::Label("Enable keyboard navigation").c_str(), &enabled))
+		{
+			g_KeyboardNavigation.SetEnabled(enabled);
+			ApplyKeyboardNavigationPreference();
+		}
+		ImGui::TextWrapped("%s", I18n::Text("Allow keyboard navigation of menu controls. Text input is unaffected."));
 	}
 
 	void DrawPreferences()

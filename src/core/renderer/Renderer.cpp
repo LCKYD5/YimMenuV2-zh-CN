@@ -64,8 +64,7 @@ namespace YimMenu
 
         ImGui::CreateContext();
 
-        ImGuiIO& io = ImGui::GetIO();
-        io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+        Menu::ApplyKeyboardNavigationPreference();
         ImGui::StyleColorsDark();
 
         ImGui_ImplWin32_Init(window);
@@ -199,6 +198,7 @@ namespace YimMenu
 
 		GUI::ToggleMouse();
         Menu::UpdateFont();
+        Menu::ApplyKeyboardNavigationPreference();
         ImGui_ImplDX12_NewFrame();
         ImGui_ImplWin32_NewFrame();
         ImGui::NewFrame();

@@ -5,6 +5,8 @@ namespace YimMenu::Menu
 	extern void Init();
 	extern void SetupFonts();
 	void DrawPreferences();
+	void DrawKeyboardNavigationPreference();
+	void ApplyKeyboardNavigationPreference();
 	void DrawCommandSearch();
 	void ResetFontSelection();
 	void UpdateFont();

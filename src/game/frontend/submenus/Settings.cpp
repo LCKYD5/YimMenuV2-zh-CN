@@ -128,6 +128,7 @@ namespace YimMenu::Submenus
 		gui->AddItem(std::make_shared<ImGuiItem>(Menu::DrawPreferences));
 		gui->AddItem(std::make_shared<ImGuiItem>([] {
 			g_MenuKey.Draw();
+			Menu::DrawKeyboardNavigationPreference();
 		}));
 		gui->AddItem(uiStyle);
 		gui->AddItem(overlay);
