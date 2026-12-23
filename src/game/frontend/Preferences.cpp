@@ -169,7 +169,6 @@ namespace YimMenu::Menu
 		bool enabled = g_KeyboardNavigation.IsEnabled();
 		if (ImGui::Checkbox(I18n::Label("Enable keyboard navigation").c_str(), &enabled))
 			g_KeyboardNavigation.SetEnabled(enabled);
-		ImGui::TextWrapped("%s", I18n::Text("Allow keyboard navigation of menu controls. Text input is unaffected."));
 	}
 
 	void DrawPreferences()
@@ -184,11 +183,13 @@ namespace YimMenu::Menu
 		if (ImGui::Button(I18n::Label("Open language folder").c_str()))
 			ShellExecuteW(nullptr, L"open", I18n::Directory().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
 		ImGui::SameLine();
+		static bool reloadFailed = false;
 		if (ImGui::Button(I18n::Label("Reload translations").c_str()))
-			I18n::Reload();
-		ImGui::TextWrapped("%s", Text("Edit a copy in the language folder, then reload."));
+			reloadFailed = !I18n::Reload();
 		const auto message = I18n::Status();
-		if (!message.empty())
+		if (ImGui::IsItemHovered() && !message.empty())
+			ImGui::SetTooltip("%s", message.c_str());
+		if (reloadFailed && !message.empty())
 			ImGui::TextWrapped("%s", message.c_str());
 		ImGui::Separator();
 		ImGui::SetNextItemWidth(245);

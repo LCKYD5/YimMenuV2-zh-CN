@@ -82,8 +82,7 @@ namespace YimMenu
 	void MenuKey::CancelCaptureLocked()
 	{
 		m_BeingModified = false;
-		m_CaptureKey = 0;
-		m_CaptureModifiers = ModifierNone;
+		m_CaptureCompleted = false;
 	}
 
 	void MenuKey::ExpireCaptureLocked(Clock::time_point now)
@@ -105,14 +104,14 @@ namespace YimMenu
 		std::lock_guard lock(m_InputMutex);
 		ExpireCaptureLocked(Clock::now());
 
-		if (msg == WM_KILLFOCUS || (msg == WM_ACTIVATEAPP && !wparam))
+		if (msg == WM_KILLFOCUS || msg == WM_CANCELMODE || (msg == WM_ACTIVATEAPP && !wparam))
 		{
 			CancelCaptureLocked();
 			m_PendingToggleKey = 0;
 			return false;
 		}
 
-		if (!menuOpen && m_BeingModified)
+		if (m_BeingModified && (!menuOpen || msg == WM_LBUTTONUP))
 			CancelCaptureLocked();
 
 		const bool down = msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN;
@@ -132,17 +131,12 @@ namespace YimMenu
 		{
 			if (down && key == VK_ESCAPE)
 				CancelCaptureLocked();
-			else if (down && m_CaptureKey == 0 && IsBindableKey(key))
+			else if (down && !m_CaptureCompleted && IsBindableKey(key))
 			{
-				m_CaptureKey = key;
-				m_CaptureModifiers = CurrentModifiers();
+				SetBinding(key, CurrentModifiers());
+				m_CaptureCompleted = true;
 			}
-			else if (up && m_CaptureKey == key)
-			{
-				SetBinding(m_CaptureKey, m_CaptureModifiers);
-				CancelCaptureLocked();
-			}
-			// The captured release never opens or closes the menu.
+			// Suppress toggles until the mouse button is released.
 			return false;
 		}
 
@@ -179,24 +173,29 @@ namespace YimMenu
 
 	void MenuKey::Draw()
 	{
+		ImGui::PushID("menu_key");
+		ImGui::Button(I18n::Label("Menu Toggle Key").c_str());
+		const bool held = ImGui::IsItemActive() && ImGui::IsMouseDown(ImGuiMouseButton_Left);
+		const bool started = held && ImGui::IsItemActivated();
 		{
 			std::lock_guard lock(m_InputMutex);
 			const auto now = Clock::now();
 			ExpireCaptureLocked(now);
 			m_LastDraw = now;
 			m_DrawnThisFrame = true;
+			if (started)
+			{
+				CancelCaptureLocked();
+				m_PendingToggleKey = 0;
+				m_BeingModified = true;
+				m_CaptureStarted = now;
+			}
+			else if (!held)
+				CancelCaptureLocked();
 		}
+		if (ImGui::IsItemHovered())
+			ImGui::SetTooltip("%s", I18n::Text("Hold the button with the command name and enter a keystroke to change its hotkey"));
 
-		ImGui::PushID("menu_key");
-		const bool capturing = IsBeingModified();
-		if (ImGui::Button(I18n::Label("Menu Toggle Key").c_str()))
-		{
-			std::lock_guard lock(m_InputMutex);
-			CancelCaptureLocked();
-			m_PendingToggleKey = 0;
-			m_BeingModified = true;
-			m_CaptureStarted = Clock::now();
-		}
 		ImGui::SameLine();
 		ImGui::TextUnformatted(GetLabel().c_str());
 		ImGui::SameLine();
@@ -207,17 +206,9 @@ namespace YimMenu
 			m_PendingToggleKey = 0;
 			SetBinding(VK_INSERT, ModifierNone);
 		}
-		if (capturing)
-		{
-			ImGui::TextWrapped("%s", I18n::Text("Press a key combination (Esc to cancel)"));
-			ImGui::SameLine();
-			if (ImGui::Button(I18n::Label("Cancel key capture").c_str()))
-			{
-				std::lock_guard lock(m_InputMutex);
-				CancelCaptureLocked();
-			}
-		}
-		ImGui::Text("%s: %s", I18n::Text("Backup menu key"), "Ctrl + \\");
+		if (ImGui::IsItemHovered())
+			ImGui::SetTooltip("%s: %s", I18n::Text("Backup menu key"), "Ctrl + \\");
+
 		ImGui::PopID();
 		ImGui::Spacing();
 	}

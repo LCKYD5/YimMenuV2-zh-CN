@@ -24,8 +24,7 @@ namespace YimMenu
 		bool m_DrawnThisFrame = false;
 		Clock::time_point m_CaptureStarted{};
 		Clock::time_point m_LastDraw{};
-		int m_CaptureKey = 0;
-		int m_CaptureModifiers = ModifierNone;
+		bool m_CaptureCompleted = false;
 		int m_PendingToggleKey = 0;
 
 		void CancelCaptureLocked();
