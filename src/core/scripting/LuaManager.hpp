@@ -71,7 +71,7 @@ namespace YimMenu
 			if (relative.empty() || relative.has_root_path() || *relative.begin() == "..")
 				return false;
 			return std::ranges::any_of(relative.parent_path(), [](const std::filesystem::path& folder) {
-				return folder.string().contains("include");
+				return folder.u8string().contains(u8"include");
 			});
 		}
 
@@ -86,7 +86,7 @@ namespace YimMenu
 			if (*relative.begin() == "disabled")
 				relative = relative.lexically_relative("disabled");
 			if (enable && std::ranges::any_of(relative.parent_path(), [](const fs::path& component) {
-				    return component.string().contains("disabled");
+				    return component.u8string().contains(u8"disabled");
 				}))
 				relative = source.filename();
 			auto destination = (enable ? root : root / "disabled") / relative;
@@ -112,7 +112,7 @@ namespace YimMenu
 			auto disabled_folder = [&root](const fs::path& path) {
 				auto relative = path.lexically_relative(root);
 				return std::ranges::any_of(relative, [](const fs::path& component) {
-					return component.string().contains("disabled");
+					return component.u8string().contains(u8"disabled");
 				});
 			};
 
@@ -121,7 +121,7 @@ namespace YimMenu
 				if (entry->is_directory(ec))
 				{
 					auto folder = fs::canonical(entry->path(), ec);
-					if (ec || folder != entry->path() || folder.filename().string().contains("include") || (!include_disabled && disabled_folder(folder)))
+					if (ec || folder != entry->path() || folder.filename().u8string().contains(u8"include") || (!include_disabled && disabled_folder(folder)))
 						entry.disable_recursion_pending();
 					continue;
 				}

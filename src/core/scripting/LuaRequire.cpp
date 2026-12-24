@@ -1,4 +1,5 @@
 #include "LuaRequire.hpp"
+#include "core/util/Utf8Path.hpp"
 #include "core/filemgr/FileMgr.hpp"
 
 #include <set>
@@ -61,7 +62,7 @@ namespace YimMenu::Lua
 
 			std::string search_path;
 			auto add_folder = [&search_path](const fs::path& folder) {
-				auto name = folder.string();
+				auto name = PathToUtf8(folder);
 				search_path += name + "/?.lua;" + name + "/?/init.lua;";
 			};
 			add_folder(root);
@@ -108,7 +109,7 @@ namespace YimMenu::Lua
 				std::replace(name.begin(), name.end(), '.', '/');
 			}
 
-			auto relative = fs::path(name);
+			auto relative = PathFromUtf8(name);
 			if (relative.has_root_path())
 			{
 				lua_pushliteral(state, "module paths must be relative to the scripts directory");
@@ -142,7 +143,7 @@ namespace YimMenu::Lua
 	{
 		try
 		{
-			auto path = fs::path(filename);
+			auto path = PathFromUtf8(filename);
 			auto handle = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
 			if (handle == INVALID_HANDLE_VALUE)
 			{
@@ -182,7 +183,7 @@ namespace YimMenu::Lua
 					break;
 				source.append(buffer.data(), bytes_read);
 			}
-			auto chunk_name = "@" + resolved.string();
+			auto chunk_name = "@" + PathToUtf8(resolved);
 			return luaL_loadbufferx(state, source.data(), source.size(), chunk_name.c_str(), "t") == LUA_OK;
 		}
 		catch (const std::exception& error)
@@ -197,7 +198,7 @@ namespace YimMenu::Lua
 		try
 		{
 			auto root = ScriptsRoot();
-			auto requested = NormalizePath(fs::absolute(fs::path(filename)));
+			auto requested = NormalizePath(fs::absolute(PathFromUtf8(filename)));
 			auto resolved = NormalizePath(fs::canonical(requested));
 			bool disabled_path = IsDescendant(requested, root) && requested.lexically_relative(root).parent_path().native().contains(L"disabled");
 			if (disabled_path || !IsScriptFile(resolved, root) || !fs::is_regular_file(resolved))
@@ -205,7 +206,7 @@ namespace YimMenu::Lua
 				lua_pushliteral(state, "module must be a Lua file inside the scripts directory and outside disabled folders");
 				return false;
 			}
-			auto name = resolved.string();
+			auto name = PathToUtf8(resolved);
 			lua_pushlstring(state, name.data(), name.size());
 			return true;
 		}
@@ -233,7 +234,7 @@ namespace YimMenu::Lua
 				for (std::size_t mark = filename.find('?'); mark != std::string::npos; mark = filename.find('?', mark + name.size()))
 					filename.replace(mark, 1, name);
 				std::error_code ec;
-				if (!fs::is_regular_file(fs::path(filename), ec))
+				if (!fs::is_regular_file(PathFromUtf8(filename), ec))
 					continue;
 				lua_pushlstring(state, filename.data(), filename.size());
 				return true;

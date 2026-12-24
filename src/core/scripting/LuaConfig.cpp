@@ -1,10 +1,11 @@
 #include "LuaConfig.hpp"
+#include "core/util/Utf8Path.hpp"
 #include "core/filemgr/FileMgr.hpp"
 
 namespace YimMenu
 {
 	LuaConfig::LuaConfig(std::string_view script_name) :
-	    m_ConfigFile(FileMgr::GetProjectFile(std::string("./scripts/config/") + script_name.data() + ".json")),
+	    m_ConfigFile(FileMgr::GetProjectFile(std::filesystem::path("./scripts/config") / PathFromUtf8(std::string(script_name) + ".json"))),
 	    m_Dirty(false)
 	{
 	}
@@ -29,7 +30,7 @@ namespace YimMenu
 			}
 			catch (const std::exception& e)
 			{
-				LOGF(FATAL, "Error loading config file {}: {}", m_ConfigFile.Path().filename().string(), e.what());
+				LOGF(FATAL, "Error loading config file {}: {}", PathToUtf8(m_ConfigFile.Path().filename()), e.what());
 				std::filesystem::remove(m_ConfigFile.Path()); // TODO: this is probably a bad idea
 			}
 		}
@@ -59,7 +60,7 @@ namespace YimMenu
 		}
 		catch (const std::exception& e)
 		{
-			LOGF(FATAL, "Error saving config file {}: {}", m_ConfigFile.Path().filename().string(), e.what());
+			LOGF(FATAL, "Error saving config file {}: {}", PathToUtf8(m_ConfigFile.Path().filename()), e.what());
 		}
 	}
 

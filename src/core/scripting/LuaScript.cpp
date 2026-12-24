@@ -1,5 +1,8 @@
 #include "LuaScript.hpp"
+#include "core/util/Utf8Path.hpp"
 #include "LuaManager.hpp"
+#include <fstream>
+#include <array>
 
 namespace YimMenu
 {
@@ -135,8 +138,8 @@ namespace YimMenu
 
 	LuaScript::LuaScript(std::string_view file_name) :
 	    m_FileName(file_name),
-	    m_ModuleName(std::filesystem::path(file_name).filename().string()),
-	    m_Config(std::filesystem::path(file_name).stem().string())
+	    m_ModuleName(PathToUtf8(PathFromUtf8(file_name).filename())),
+	    m_Config(PathToUtf8(PathFromUtf8(file_name).stem()))
 	{
 		m_Resources.resize(LuaManager::GetNumResourceTypes());
 		m_State = luaL_newstate();
@@ -148,7 +151,28 @@ namespace YimMenu
 
 		LuaManager::LoadLibraries(m_State);
 		
-		auto result = luaL_loadfilex(m_State, file_name.data(), "t");
+			// Open the native filesystem path instead of passing UTF-8 to narrow fopen.
+		std::ifstream input(PathFromUtf8(file_name), std::ios::binary);
+		if (!input)
+		{
+			LOGF(FATAL, "{}: cannot open Lua script", m_ModuleName);
+			SetMalfunctioning();
+			return;
+		}
+
+		std::string source;
+		std::array<char, 4096> buffer{};
+		while (input.read(buffer.data(), static_cast<std::streamsize>(buffer.size())) || input.gcount() > 0)
+			source.append(buffer.data(), static_cast<std::size_t>(input.gcount()));
+		if (input.bad() || !input.eof())
+		{
+			LOGF(FATAL, "{}: cannot read Lua script", m_ModuleName);
+			SetMalfunctioning();
+			return;
+		}
+		input.close();
+		const auto chunk_name = "@" + std::string(file_name);
+		auto result = luaL_loadbufferx(m_State, source.data(), source.size(), chunk_name.c_str(), "t");
 		if (result != LUA_OK) // don't load binary chunks
 		{
 			auto error = lua_tostring(m_State, -1);

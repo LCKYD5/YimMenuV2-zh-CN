@@ -1,4 +1,5 @@
 #include "LuaScripts.hpp"
+#include "core/util/Utf8Path.hpp"
 #include "core/backend/ScriptMgr.hpp"
 #include "core/backend/FiberPool.hpp"
 #include "core/scripting/LuaManager.hpp"
@@ -12,12 +13,12 @@ namespace YimMenu::Submenus
 	static std::string GetScriptLabel(std::string_view path, bool disabled = false)
 	{
 		static const auto root = std::filesystem::canonical(FileMgr::GetProjectFolder("./scripts").Path());
-		auto relative = std::filesystem::path(path).lexically_normal().lexically_relative(root);
+		auto relative = PathFromUtf8(path).lexically_normal().lexically_relative(root);
 		if (relative.empty() || *relative.begin() == "..")
-			relative = std::filesystem::path(path).filename();
+			relative = PathFromUtf8(path).filename();
 		if (disabled && *relative.begin() == "disabled")
 			relative = relative.lexically_relative("disabled");
-		return relative.generic_string();
+		return GenericPathToUtf8(relative);
 	}
 
 	static void DrawLoadedScript(std::shared_ptr<LuaScript>& script, std::shared_ptr<LuaScript>& selected_script)
@@ -46,7 +47,7 @@ namespace YimMenu::Submenus
 			if (ImGui::BeginListBox("##enabledluascripts", {300.f, height}))
 			{
 				LuaManager::ForAllLoadedScripts([](std::shared_ptr<LuaScript>& script) {
-					if (!LuaManager::IsIncludeScript(std::filesystem::path(script->GetPath())) && script->GetLoadState() != LuaScript::LoadState::UNLOADED)
+					if (!LuaManager::IsIncludeScript(PathFromUtf8(script->GetPath())) && script->GetLoadState() != LuaScript::LoadState::UNLOADED)
 						DrawLoadedScript(script, selectedScript);
 				});
 				ImGui::EndListBox();
@@ -61,7 +62,7 @@ namespace YimMenu::Submenus
 
 				ImGui::PushStyleColor(ImGuiCol_Text, ImGui::Colors::Gray.Value);
 				LuaManager::ForAllUnloadedScripts([](LuaManager::UnloadedScript& script) {
-					if (LuaManager::IsIncludeScript(std::filesystem::path(script.m_Path)))
+					if (LuaManager::IsIncludeScript(PathFromUtf8(script.m_Path)))
 						return;
 					auto label = GetScriptLabel(script.m_Path, true);
 					ImGui::PushID(script.m_Path.c_str());
@@ -97,7 +98,7 @@ namespace YimMenu::Submenus
 			}
 
 			ImGui::BeginGroup();
-			if (selectedScript && (selectedScript->GetLoadState() == LuaScript::LoadState::UNLOADED || LuaManager::IsIncludeScript(std::filesystem::path(selectedScript->GetPath()))))
+			if (selectedScript && (selectedScript->GetLoadState() == LuaScript::LoadState::UNLOADED || LuaManager::IsIncludeScript(PathFromUtf8(selectedScript->GetPath()))))
 				selectedScript.reset();
 
 			if (selectedScript)

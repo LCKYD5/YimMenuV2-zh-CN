@@ -1,4 +1,5 @@
 #include "LuaManager.hpp"
+#include "core/util/Utf8Path.hpp"
 #include "core/filemgr/FileMgr.hpp"
 #include "core/backend/ScriptMgr.hpp"
 #include "core/frontend/Notifications.hpp"
@@ -9,7 +10,7 @@ namespace YimMenu
 {
 	void LuaManager::AddUnloadedScript(std::string_view name, std::string_view path)
 	{
-		if (IsIncludeScript(std::filesystem::path(path)))
+		if (IsIncludeScript(PathFromUtf8(path)))
 			return;
 		m_UnloadedScripts.push_back({std::string(name), std::string(path)});
 	}
@@ -43,7 +44,7 @@ namespace YimMenu
 
 	void LuaManager::LoadScriptImpl(std::string path)
 	{
-		if (std::filesystem::path(path).extension() != ".lua" || IsIncludeScript(std::filesystem::path(path)))
+		if (PathFromUtf8(path).extension() != ".lua" || IsIncludeScript(PathFromUtf8(path)))
 			return;
 		std::lock_guard lock(m_LoadMutex);
 		m_ScriptsToLoad.push({std::move(path), true});
@@ -62,7 +63,7 @@ namespace YimMenu
 
 		auto scripts_dir = FileMgr::GetProjectFolder("./scripts");
 		for (const auto& script : DiscoverScripts(scripts_dir.Path(), false))
-			m_ScriptsToLoad.push({script.string(), false});
+			m_ScriptsToLoad.push({PathToUtf8(script), false});
 
 		while (g_Running)
 		{
@@ -74,18 +75,18 @@ namespace YimMenu
 					auto request = std::move(m_ScriptsToLoad.front());
 					m_ScriptsToLoad.pop();
 					auto path = request.m_Path;
-					if (IsIncludeScript(std::filesystem::path(path)))
+					if (IsIncludeScript(PathFromUtf8(path)))
 						continue;
 					if (std::ranges::any_of(m_LoadedScripts, [&path](const auto& script) {
 						    std::error_code ec;
-						    return std::filesystem::equivalent(path, script->GetPath(), ec);
+						    return std::filesystem::equivalent(PathFromUtf8(path), PathFromUtf8(script->GetPath()), ec);
 					    }))
 						continue;
 					if (request.m_Enable)
 					{
 						try
 						{
-							path = MoveScriptFile(path, scripts_dir.Path(), true).string();
+							path = PathToUtf8(MoveScriptFile(PathFromUtf8(path), scripts_dir.Path(), true));
 						}
 						catch (const std::filesystem::filesystem_error& error)
 						{
@@ -95,7 +96,7 @@ namespace YimMenu
 					}
 					std::erase_if(m_UnloadedScripts, [&path, &request](auto& script) {
 						std::error_code ec;
-						return script.m_Path == request.m_Path || std::filesystem::equivalent(path, script.m_Path, ec);
+						return script.m_Path == request.m_Path || std::filesystem::equivalent(PathFromUtf8(path), PathFromUtf8(script.m_Path), ec);
 					});
 					m_LoadedScripts.push_back(std::make_shared<LuaScript>(path));
 				}
@@ -113,8 +114,8 @@ namespace YimMenu
 						return false;
 					try
 					{
-						auto destination = MoveScriptFile(std::filesystem::path(path), scripts_dir.Path(), false);
-						script->SetPath(destination.string());
+						auto destination = MoveScriptFile(PathFromUtf8(path), scripts_dir.Path(), false);
+						script->SetPath(PathToUtf8(destination));
 						script->Unload();
 					}
 					catch (const std::filesystem::filesystem_error& error)
@@ -163,10 +164,10 @@ namespace YimMenu
 					{
 						if (std::ranges::any_of(m_LoadedScripts, [&path](const auto& script) {
 							    std::error_code ec;
-							    return std::filesystem::equivalent(script->GetPath(), path, ec);
+							    return std::filesystem::equivalent(PathFromUtf8(script->GetPath()), path, ec);
 						    }))
 							continue;
-						AddUnloadedScript(path.filename().string(), path.string());
+						AddUnloadedScript(PathToUtf8(path.filename()), PathToUtf8(path));
 					}
 					m_LastRefreshedUnloadedScripts = std::chrono::system_clock::now();
 				}
